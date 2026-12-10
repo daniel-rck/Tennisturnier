@@ -66,6 +66,9 @@ bun run build       # SPA + PWA
   hält Shell + Turnier-State. Die Phase kommt aus dem `handle` der passenden
   Kind-Route (`/`, `/live`, `/ergebnis`); unbekannte Pfade rendern `NotFound`
   über das `<Outlet/>` in der Shell (vorher Redirect auf `/`).
+- **Phasen-Panels sind lazy** (`React.lazy` in `src/App.tsx`, ein gemeinsames
+  `<Suspense>`): jedes Panel ist ein eigener Chunk. Neue Panels genauso
+  eintragen — ein statischer Import zieht sie zurück in den Entry-Chunk.
 - **Worker**: `worker/index.ts` delegiert an `routeRequest()` aus dem owned
   `worker/base.ts`; `handleApi()` routet nur `/api/sync*` an `functions/`.
 - **Der KV-Binding-Name `TOURNAMENTS`** ist in `functions/_shared/kv.ts`
