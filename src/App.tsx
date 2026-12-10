@@ -1,17 +1,9 @@
 import { MoreHorizontal, Play, Plus, Settings, Trophy, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useMatches, useNavigate } from "react-router-dom";
-import { BracketPanel } from "./components/BracketPanel";
-import { Dashboard } from "./components/Dashboard";
-import { GroupsPanel } from "./components/GroupsPanel";
 import { OnboardingDialog } from "./components/OnboardingDialog";
-import { PrintView } from "./components/PrintView";
-import { RankingPanel } from "./components/RankingPanel";
-import { SchedulePanel } from "./components/SchedulePanel";
 import { SettingsSheet } from "./components/SettingsSheet";
-import { SetupWizard } from "./components/SetupWizard";
 import { Spinner } from "./components/Spinner";
-import { StatisticsPanel } from "./components/StatisticsPanel";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { type PhaseId, SubNav } from "./components/ui/PhaseNav";
 import { useConfirm } from "./hooks/useConfirm";
@@ -28,13 +20,39 @@ import { migrate } from "./storage";
 import { isBracketComplete } from "./structure";
 import type { Tournament } from "./types";
 
-// Prep-phase panels pull in @dnd-kit (drag-and-drop) — lazy-load them so that
-// dependency stays out of the initial bundle for users who land mid-tournament.
+// Every phase panel is its own chunk: a visitor only downloads the panel for
+// the phase they are in (and the prep panels' @dnd-kit stays out of the entry
+// chunk). They all render inside the one <Suspense> below; the service worker
+// precaches the chunks, so switching phases works offline.
+const SetupWizard = lazy(() =>
+  import("./components/SetupWizard").then((m) => ({ default: m.SetupWizard })),
+);
 const PlayersPanel = lazy(() =>
   import("./components/PlayersPanel").then((m) => ({ default: m.PlayersPanel })),
 );
 const EntriesPanel = lazy(() =>
   import("./components/EntriesPanel").then((m) => ({ default: m.EntriesPanel })),
+);
+const Dashboard = lazy(() =>
+  import("./components/Dashboard").then((m) => ({ default: m.Dashboard })),
+);
+const SchedulePanel = lazy(() =>
+  import("./components/SchedulePanel").then((m) => ({ default: m.SchedulePanel })),
+);
+const GroupsPanel = lazy(() =>
+  import("./components/GroupsPanel").then((m) => ({ default: m.GroupsPanel })),
+);
+const BracketPanel = lazy(() =>
+  import("./components/BracketPanel").then((m) => ({ default: m.BracketPanel })),
+);
+const StatisticsPanel = lazy(() =>
+  import("./components/StatisticsPanel").then((m) => ({ default: m.StatisticsPanel })),
+);
+const RankingPanel = lazy(() =>
+  import("./components/RankingPanel").then((m) => ({ default: m.RankingPanel })),
+);
+const PrintView = lazy(() =>
+  import("./components/PrintView").then((m) => ({ default: m.PrintView })),
 );
 
 const ONBOARDING_KEY = "tennisturnier:welcomeDismissed";
