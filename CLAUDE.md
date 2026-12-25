@@ -35,7 +35,8 @@ bun run build       # SPA + PWA
   `verbatimModuleSyntax` (→ `import type`); `type` statt `interface`.
 - **Deutsche UI + README, englischer Quellcode** (Bezeichner, Kommentare,
   Commits, `docs/specs/`).
-- **App-Daten in IndexedDB** (`src/lib/db/`), `localStorage` nur für Settings.
+- **App-Daten in IndexedDB** (`src/lib/db/`, DB `tennisturnier`, Version 1 —
+  Name nie ändern), `localStorage` nur für Settings.
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`).
 
 ## App-spezifische Leitplanken
