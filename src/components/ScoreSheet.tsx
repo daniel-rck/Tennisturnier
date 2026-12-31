@@ -52,7 +52,15 @@ export function ScoreSheet({
   const commit = (a: number | undefined, b: number | undefined) => {
     setDraftA(a);
     setDraftB(b);
-    onChange(a, b);
+  };
+
+  // The score is handed over when the sheet closes, not on every tap: "Live"
+  // lists only open matches, so a complete score takes the match off the list
+  // while the user is still typing, and the next tap would hit the next match.
+  // The dialog also reports its own close, hence the check for `open`.
+  const finish = () => {
+    if (open && (draftA !== scoreA || draftB !== scoreB)) onChange(draftA, draftB);
+    onClose();
   };
 
   const setSide = (side: Side, n: number | undefined) =>
@@ -99,7 +107,7 @@ export function ScoreSheet({
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={finish}
       title={t("scoreSheet.title", { teamA: teamAName, teamB: teamBName })}
     >
       <div className="space-y-4">
@@ -125,7 +133,7 @@ export function ScoreSheet({
           <Button variant="ghost" size="md" onClick={clear}>
             {t("scoreSheet.clear")}
           </Button>
-          <Button onClick={onClose} size="md">
+          <Button onClick={finish} size="md">
             {t("scoreSheet.done")}
           </Button>
         </div>
