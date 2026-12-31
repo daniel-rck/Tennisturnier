@@ -92,7 +92,9 @@ export function useTournament() {
     const prev = at(stack, stack.length - 1);
     undoStackRef.current = stack.slice(0, -1);
     setUndoDepth(undoStackRef.current.length);
-    setTournament(prev);
+    // The live session is not part of the undo history: one that was started
+    // after the snapshot stays connected.
+    setTournament((cur) => ({ ...prev, sync: cur.sync ?? prev.sync }));
   }, []);
 
   // ---- Rotation: players ---------------------------------------------------
@@ -470,10 +472,16 @@ export function useTournament() {
     [],
   );
 
-  const setSync = useCallback(
-    (sync: SyncConfig | undefined) => setTournament((prev) => ({ ...prev, sync })),
-    [],
-  );
+  const setSync = useCallback((sync: SyncConfig | undefined) => {
+    const ended = committedRef.current.sync?.shareCode;
+    if (!sync && ended) {
+      // The share code is invalid from now on, so undo must not bring it back.
+      undoStackRef.current = undoStackRef.current.map((t) =>
+        t.sync?.shareCode === ended ? { ...t, sync: undefined } : t,
+      );
+    }
+    setTournament((prev) => ({ ...prev, sync }));
+  }, []);
 
   /** Replace the entire tournament, e.g. after import. */
   const replaceTournament = useCallback((next: Tournament) => setTournament(next), []);

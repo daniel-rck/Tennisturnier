@@ -366,7 +366,8 @@ function App() {
   // Keyboard shortcut: Ctrl/Cmd+Z triggers undo (when not editing form fields).
   // Destructure the stable callback + flag so the listener only re-binds when
   // undo availability actually changes (not on every render).
-  const { undo, canUndo } = t;
+  const { undo } = t;
+  const canUndo = t.canUndo && isOwner;
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
