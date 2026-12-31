@@ -46,8 +46,8 @@ bun run build       # SPA + PWA
   `i < arr.length`, Zugriffe nach einem Längen-Check). `noUncheckedIndexedAccess`
   sieht diesen Beweis nicht. `at()` behält eine echte Laufzeitprüfung und wirft
   laut, wenn eine Annahme kippt — ein `!` würde die Prüfung ersatzlos streichen.
-- **Akzent ist `--accent-h: 175`** (Smaragd — Tennisplatz), seit web-base 0.6.0
-  mit ≥ 25° Abstand zu `success` (150). `theme_color` ist `#007e5a`
+- **Akzent ist `--accent-h: 175`** (Smaragd — Tennisplatz) und hält ≥ 25° Abstand
+  zu `success` (150). `theme_color` ist `#007e5a`
   (accent-600) in `vite.config.ts` und `index.html`. Die Tokens kommen aus
   dem owned `src/lib/ui/tokens.css`; `theme.css` setzt nur den Hue, die
   App-Aliase (`brand`, `court`, Medaillen …) stehen in `src/index.css`.
@@ -66,7 +66,7 @@ bun run build       # SPA + PWA
 - **Router**: `<App/>` ist die Root-Layout-Route (`src/lib/router.tsx`) und
   hält Shell + Turnier-State. Die Phase kommt aus dem `handle` der passenden
   Kind-Route (`/`, `/live`, `/ergebnis`); unbekannte Pfade rendern `NotFound`
-  über das `<Outlet/>` in der Shell (vorher Redirect auf `/`).
+  über das `<Outlet/>` in der Shell.
 - **Phasen-Panels sind lazy** (`React.lazy` in `src/App.tsx`, ein gemeinsames
   `<Suspense>`): jedes Panel ist ein eigener Chunk. Neue Panels genauso
   eintragen — ein statischer Import zieht sie zurück in den Entry-Chunk.
@@ -74,6 +74,22 @@ bun run build       # SPA + PWA
   `worker/base.ts`; `handleApi()` routet nur `/api/sync*` an `functions/`.
 - **Der KV-Binding-Name `TOURNAMENTS`** ist in `functions/_shared/kv.ts`
   fest verdrahtet. In `wrangler.toml` nicht umbenennen.
+
+## Turnier-State
+
+- **Gruppenplan und Bracket sind abgeleitet.** `syncStructures`
+  (`src/structure.ts`) läuft bei jeder Änderung im Reducer von `useTournament`
+  und behält Ergebnisse nur, solange die Paarung gleich bleibt. Panels bauen
+  nichts selbst.
+- **Die Live-Ansicht zeigt nur offene Spiele.** Ein vollständiges Ergebnis nimmt
+  das Spiel sofort aus der Liste, dieselbe `MatchCard` zeigt dann das nächste.
+  Deshalb übergibt das `ScoreSheet` sein Ergebnis erst beim Schließen.
+- **Der Owner-Token liegt nur auf dem Owner-Gerät.** Geht er verloren, kann
+  niemand mehr das geteilte Turnier bearbeiten: `tournament.sync` nie beim
+  Ersetzen, Importieren, Rückgängigmachen oder Beitreten verlieren und nie
+  exportieren.
+- **Alles vom Server oder aus einer Datei geht durch `migrate()`**
+  (`src/storage.ts`), der Worker prüft den Inhalt nicht.
 
 ## Bewusste Abweichungen
 
@@ -85,6 +101,6 @@ bun run build       # SPA + PWA
 - **Eigene `vitest.config.ts`** statt der Template-Variante, die die
   `vite.config.ts` merged: die Tests sind reine Logik und brauchen die
   React-/Tailwind-/PWA-Plugins nicht. Sie lädt aber `src/test/setup.ts` (jsdom).
-- **`web-base pins` meldet „ahead"**: React 19.3, Vite 8.3, Vitest 5 u. a.
-  liegen über der Pin-Tabelle. Nicht per `pins --apply` absenken — Vitest 5 → 4
-  wäre ein Major-Downgrade.
+- **`web-base pins` meldet „ahead"**: React, Vite, Vitest u. a. liegen über der
+  Pin-Tabelle. Nicht per `pins --apply` absenken, das wären teils
+  Major-Downgrades.

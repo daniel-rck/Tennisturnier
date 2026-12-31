@@ -48,6 +48,12 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 - Timer wird nicht mehr jede 200 ms per Screenreader angesagt
 
 ### Behoben
+- „Live“: Die zweite Ziffer eines Ergebnisses wie 8:10 landete im nächsten Spiel, wenn das
+  Spiel nach der ersten Ziffer schon als fertig galt. Übernommen wird jetzt beim Schließen
+- Gruppen + KO: Gruppen mit weniger Teams als Aufsteigern blockierten das KO-Feld
+- Live-Sync: Wer den eigenen Teilen-Link öffnete, verlor die Bearbeitungsrechte
+- Live-Sync: „Rückgängig“ beendete eine laufende Sitzung oder holte eine beendete zurück
+- Live-Sync: Fehlgeschlagene Übertragungen werden wiederholt statt erst bei der nächsten Änderung
 - Gruppen-, KO- und Gruppen+KO-Turniere lassen sich wieder starten: Gruppenplan und
   Bracket werden direkt aus den Teams gebaut, statt erst beim Öffnen des jeweiligen Tabs
   (vorher sprang „Turnier läuft“ zurück in die Vorbereitung)

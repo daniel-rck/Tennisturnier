@@ -64,6 +64,8 @@ export function useSync({ tournament, setSync, applyRemote }: UseSyncArgs): UseS
   const [status, setStatus] = useState<SyncStatus>("disabled");
   const [error, setError] = useState<string | null>(null);
   const versionRef = useRef<number>(0);
+  // Consecutive pushes that failed for a passing reason; drives the retry.
+  const [failedPushes, setFailedPushes] = useState(0);
 
   // ---- Owner push ---------------------------------------------------------
 
@@ -85,9 +87,8 @@ export function useSync({ tournament, setSync, applyRemote }: UseSyncArgs): UseS
       try {
         // Loop instead of tail recursion: edits that arrived while a push was
         // in flight would otherwise sit in localStorage until the next user
-        // edit triggers another push. Catch up immediately on success — on
-        // failure we wait for the `online` listener (or the next edit) so we
-        // don't spin against a broken connection.
+        // edit triggers another push. Catch up immediately on success; a failed
+        // push is retried with a growing delay (see `failedPushes`).
         let nextJson: string | null = json;
         let nextPayload: Tournament = payload;
         while (nextJson != null) {
@@ -105,6 +106,9 @@ export function useSync({ tournament, setSync, applyRemote }: UseSyncArgs): UseS
             if (!res.ok) {
               setStatus("error");
               setError(await readErrorMessage(res, tRef.current));
+              // KV takes one write per second and key, so a quick second push
+              // can fail. 4xx answers (expired code, wrong token) stay final.
+              if (res.status === 429 || res.status >= 500) setFailedPushes((n) => n + 1);
               return;
             }
             const body = (await res.json()) as { version: number };
@@ -112,10 +116,12 @@ export function useSync({ tournament, setSync, applyRemote }: UseSyncArgs): UseS
             lastPushedRef.current = nextJson;
             setStatus("live");
             setError(null);
+            setFailedPushes(0);
             pushed = true;
           } catch {
             setStatus("offline");
             setError(tRef.current("sync.error.network"));
+            setFailedPushes((n) => n + 1);
           }
           if (!pushed) return;
           const latestPayload = stripSync(tournamentRef.current);
@@ -148,9 +154,9 @@ export function useSync({ tournament, setSync, applyRemote }: UseSyncArgs): UseS
     };
   }, [tournament, role, shareCode, doPush]);
 
-  // Retry push as soon as the browser reports the connection is back, so that
-  // edits made while offline don't sit in localStorage forever waiting for the
-  // next change to trigger a sync.
+  // Retry a failed push after a growing delay, and as soon as the browser
+  // reports the connection is back. Otherwise the last score of a match would
+  // not reach the viewers until the next edit.
   useEffect(() => {
     if (role !== "owner" || !shareCode) return;
     const flushPending = () => {
@@ -165,10 +171,18 @@ export function useSync({ tournament, setSync, applyRemote }: UseSyncArgs): UseS
       void doPush(json, payload);
     };
     window.addEventListener("online", flushPending);
+    const retryId =
+      failedPushes > 0
+        ? window.setTimeout(
+            flushPending,
+            Math.min(POLL_INTERVAL_MS * 2 ** (failedPushes - 1), BACKOFF_MAX_MS),
+          )
+        : undefined;
     return () => {
       window.removeEventListener("online", flushPending);
+      window.clearTimeout(retryId);
     };
-  }, [role, shareCode, doPush]);
+  }, [role, shareCode, doPush, failedPushes]);
 
   // ---- Viewer poll --------------------------------------------------------
 
@@ -205,6 +219,8 @@ export function useSync({ tournament, setSync, applyRemote }: UseSyncArgs): UseS
           setStatus("live");
         } else if (res.status === 200) {
           const body = (await res.json()) as ReadResponse;
+          // Disconnected meanwhile: applying it would reconnect.
+          if (cancelled) return;
           versionRef.current = body.version;
           // Re-attach our local sync config so we stay in viewer mode.
           applyRemote({ ...body.tournament, sync: viewerSync });
@@ -261,6 +277,7 @@ export function useSync({ tournament, setSync, applyRemote }: UseSyncArgs): UseS
       // oxlint-disable-next-line react/set-state-in-effect -- status mirrors the session lifecycle; leaving it is an external transition
       setStatus("disabled");
       setError(null);
+      setFailedPushes(0);
       versionRef.current = 0;
       lastPushedRef.current = "";
     }
@@ -300,6 +317,9 @@ export function useSync({ tournament, setSync, applyRemote }: UseSyncArgs): UseS
   const joinSession = useCallback(
     async (code: string): Promise<void> => {
       const trimmed = code.trim().toUpperCase();
+      // The owner opened their own link or QR code: joining would replace the
+      // owner token with a read-only session nobody could edit any more.
+      if (trimmed === shareCode && ownerToken) return;
       setStatus("connecting");
       setError(null);
       let res: Response;
@@ -327,7 +347,7 @@ export function useSync({ tournament, setSync, applyRemote }: UseSyncArgs): UseS
       applyRemote({ ...body.tournament, sync: newSync });
       setStatus("live");
     },
-    [applyRemote, t],
+    [applyRemote, t, shareCode, ownerToken],
   );
 
   const leaveSession = useCallback(() => {
