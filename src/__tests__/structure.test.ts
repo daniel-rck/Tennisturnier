@@ -105,3 +105,30 @@ describe("isBracketComplete — ties", () => {
     expect(isBracketComplete(t.bracket)).toBe(false);
   });
 });
+
+describe("groups-ko with groups smaller than the number of qualifiers", () => {
+  it("leaves no slot that can never be filled", () => {
+    let t: Tournament = {
+      ...defaultTournament(),
+      format: "groups-ko",
+      groupCount: 2,
+      advancePerGroup: 2,
+      entries: entries("a", "b", "c"),
+    };
+    // Group A: a and one more, group B: a single entry without any match.
+    t = syncStructures(t);
+    t = syncStructures({
+      ...t,
+      groupSchedule: t.groupSchedule.map((m) => ({ ...m, scoreA: 6, scoreB: 2 })),
+    });
+    for (const round of [1, 2]) {
+      const open = resolveBracket(t.bracket, (id) => id, groupRankLookup(t)).filter(
+        (m) => m.round === round && !m.isByeMatch,
+      );
+      for (const m of open) t = score(t, m.matchId, 6, 3);
+    }
+    expect(isBracketComplete(t.bracket)).toBe(true);
+    const resolved = resolveBracket(t.bracket, (id) => id, groupRankLookup(t));
+    expect(resolved.find((m) => m.matchId === "F")?.winner).not.toBeNull();
+  });
+});

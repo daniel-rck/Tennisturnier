@@ -34,8 +34,10 @@ export function groupRankLookup(
   const map = new Map<string, string>();
   groupsOf(t).forEach((g, gi) => {
     const matches = t.groupSchedule.filter((m) => m.group === gi + 1);
+    // A group of one has no matches and is decided from the start.
     const finished =
-      matches.length > 0 && matches.every((m) => m.scoreA != null && m.scoreB != null);
+      matches.length === (g.length * (g.length - 1)) / 2 &&
+      matches.every((m) => m.scoreA != null && m.scoreB != null);
     if (!finished) return;
     const standings = groupStandings(g, matches);
     standings.forEach((s, ri) => {
@@ -94,7 +96,13 @@ function desiredBracket(t: Tournament): BracketMatch[] {
     return buildBracket(entrySlots(t.entries.map((e) => e.id)), opts);
   }
   if (t.format === "groups-ko") {
-    return buildBracket(groupAdvanceSlots(t.groupCount, t.advancePerGroup), opts);
+    // A group smaller than `advancePerGroup` has no entry for the last ranks; a
+    // slot for them would never fill and block the rest of the bracket.
+    const groups = groupsOf(t);
+    const slots = groupAdvanceSlots(t.groupCount, t.advancePerGroup).filter(
+      (s) => s.kind !== "group-rank" || s.rank <= (groups[s.group - 1]?.length ?? 0),
+    );
+    return buildBracket(slots, opts);
   }
   return [];
 }
