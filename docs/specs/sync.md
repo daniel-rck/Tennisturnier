@@ -25,6 +25,13 @@ Tennisturnier keeps its **simpler, KV-only** share-code sync:
   exception message in the body). Shared helpers (code/token generation, constant-time
   compare, KV access) live in `functions/_shared/kv.ts`.
 - The payload is the tournament JSON, **not** end-to-end encrypted.
+- A push that fails with a network error, 429 or 5xx is retried after 3 s,
+  doubling up to 30 s, and at once when the browser is back online. KV accepts
+  one write per second and key, so a quick second push can fail. 4xx is final.
+- The session is not part of the undo history: undo keeps a running session and
+  never brings back an ended one. Viewers cannot undo.
+- Opening the own share link on the owner device changes nothing; joining would
+  drop the owner token.
 
 ## Why (Decision)
 
